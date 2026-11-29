@@ -164,7 +164,8 @@ are percentages (`10` or `"10%"`); CLS and counts are numbers.
   `{ "type": "basic", "username": "...", "password": "..." }`. Values support `${ENV_VAR}`
   expansion, so secrets stay in CI. Only names starting with `PULSE_` are expanded; another
   name has to be listed in `PULSE_ENV_ALLOW` (comma-separated), which the workflow sets. A
-  repository-controlled config therefore cannot read unrelated CI secrets. Authentication is
+  repository-controlled config therefore cannot read unrelated CI secrets. Set it in the
+  workflow, not in a `package.json` script that the repository controls. Authentication is
   resolved at run time and is never written to the report or baseline.
 - Authenticated page audits send the header to every request in the Lighthouse run, including
   third-party requests. Use a token scoped to the staging/test environment.
