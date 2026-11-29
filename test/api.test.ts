@@ -93,6 +93,15 @@ async function startServer(): Promise<TestServer> {
       return;
     }
 
+    if (pathname === '/large') {
+      // 11 MiB, one more than the client-side safety cap.
+      response.writeHead(200, { 'content-type': 'application/octet-stream' });
+      const chunk = Buffer.alloc(1024 * 1024, 0x61);
+      for (let index = 0; index < 11; index += 1) response.write(chunk);
+      response.end();
+      return;
+    }
+
     response.writeHead(200, { 'content-type': 'text/plain' });
     response.end('ok');
   });
@@ -187,6 +196,10 @@ describe('runApiAudit', () => {
       ),
     ).rejects.toThrow(/DEFINITELY_NOT_SET_IN_THIS_TEST/);
   });
+
+  it('rejects a response body above the safety cap instead of buffering it', async () => {
+    await expect(runApiAudit(target(`${site.url}/large`))).rejects.toThrow(/safety cap/);
+  }, 20_000);
 });
 
 describe('pickMedianApiSample', () => {
