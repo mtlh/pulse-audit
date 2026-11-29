@@ -1,7 +1,7 @@
 import * as chromeLauncher from 'chrome-launcher';
 import type * as LighthouseNamespace from './lighthouse.js';
 import { resolveAuthHeaders } from './auth.js';
-import { findChromeBinary } from './chrome.js';
+import { chromeLaunchFlags, chromeSandbox, findChromeBinary } from './chrome.js';
 import { countViolationNodes, violationKey } from './compare.js';
 import { extractResult, worstImpact } from './extract.js';
 import type {
@@ -454,13 +454,46 @@ async function measureTarget(
   return pickMedianRun(results);
 }
 
+/**
+ * Chrome keeps its renderer sandbox unless the environment cannot provide one.
+ * A sandboxed renderer is the main control between a hostile page (or a browser
+ * bug it triggers) and the tokens, files and CI credentials on the host, so the
+ * fallback is explicit and reported rather than silent.
+ */
+function sandboxUnavailable(error: unknown): boolean {
+  return /sandbox/i.test(errorMessage(error));
+}
+
 async function defaultLaunchChrome(chromePath: string): Promise<ChromeInstance> {
-  return chromeLauncher.launch({
-    chromePath,
-    // --no-sandbox and --disable-dev-shm-usage are required in containers and
-    // common on WSL, where the default Chrome sandbox cannot start.
-    chromeFlags: ['--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage'],
-  });
+  const sandbox = chromeSandbox();
+  if (sandbox.noSandbox) {
+    process.emitWarning(
+      `Chrome is running without its renderer sandbox (${sandbox.detail}). ` +
+        'Only audit pages you trust in this environment.',
+      { code: 'PULSE_NO_SANDBOX' },
+    );
+  }
+
+  try {
+    return await chromeLauncher.launch({
+      chromePath,
+      chromeFlags: chromeLaunchFlags(sandbox),
+    });
+  } catch (error) {
+    // A container image or older kernel may fail to start the sandbox even when
+    // the environment looks ordinary. Retry once, without it.
+    if (sandbox.noSandbox || !sandboxUnavailable(error)) throw error;
+
+    process.emitWarning(
+      'Chrome could not start its renderer sandbox; retrying with --no-sandbox. ' +
+        'Only audit pages you trust in this environment.',
+      { code: 'PULSE_NO_SANDBOX' },
+    );
+    return chromeLauncher.launch({
+      chromePath,
+      chromeFlags: chromeLaunchFlags({ noSandbox: true }),
+    });
+  }
 }
 
 /**
