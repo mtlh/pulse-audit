@@ -1,7 +1,7 @@
 import * as chromeLauncher from 'chrome-launcher';
 import type * as LighthouseNamespace from './lighthouse.js';
 import { resolveAuthHeaders } from './auth.js';
-import { chromeLaunchFlags, chromeSandbox, findChromeBinary } from './chrome.js';
+import { chromeLaunchFlags, chromeSandbox, findChromeBinary, type ChromeSandbox } from './chrome.js';
 import { countViolationNodes, violationKey } from './compare.js';
 import { extractResult, worstImpact } from './extract.js';
 import type {
@@ -461,11 +461,25 @@ async function measureTarget(
  * fallback is explicit and reported rather than silent.
  */
 function sandboxUnavailable(error: unknown): boolean {
-  return /sandbox/i.test(errorMessage(error));
+  // Match Chrome's own sandbox failures only: a missing SUID helper, a
+  // namespace that cannot be created, or root refusing to start unsandboxed.
+  return /no usable sandbox|suid sandbox|sandbox namespace|running as root/i.test(errorMessage(error));
 }
 
-async function defaultLaunchChrome(chromePath: string): Promise<ChromeInstance> {
-  const sandbox = chromeSandbox();
+export type ChromeLauncher = (options: {
+  chromePath: string;
+  chromeFlags: string[];
+}) => Promise<ChromeInstance>;
+
+/**
+ * Launches Chrome with the sandbox decision, retrying once without the sandbox
+ * only when Chrome itself reports that the sandbox is unavailable.
+ */
+export async function launchChromeWithFallback(
+  chromePath: string,
+  launch: ChromeLauncher = (options) => chromeLauncher.launch(options),
+  sandbox: ChromeSandbox = chromeSandbox(),
+): Promise<ChromeInstance> {
   if (sandbox.noSandbox) {
     process.emitWarning(
       `Chrome is running without its renderer sandbox (${sandbox.detail}). ` +
@@ -475,7 +489,7 @@ async function defaultLaunchChrome(chromePath: string): Promise<ChromeInstance> 
   }
 
   try {
-    return await chromeLauncher.launch({
+    return await launch({
       chromePath,
       chromeFlags: chromeLaunchFlags(sandbox),
     });
@@ -489,11 +503,15 @@ async function defaultLaunchChrome(chromePath: string): Promise<ChromeInstance> 
         'Only audit pages you trust in this environment.',
       { code: 'PULSE_NO_SANDBOX' },
     );
-    return chromeLauncher.launch({
+    return launch({
       chromePath,
       chromeFlags: chromeLaunchFlags({ noSandbox: true }),
     });
   }
+}
+
+async function defaultLaunchChrome(chromePath: string): Promise<ChromeInstance> {
+  return launchChromeWithFallback(chromePath);
 }
 
 /**
