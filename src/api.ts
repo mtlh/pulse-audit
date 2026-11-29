@@ -88,6 +88,8 @@ async function measureOnce(
     }
   }
 
+  if (lastError instanceof BodyTooLargeError) throw lastError;
+
   throw new Error(
     `API request failed for ${target.method} ${target.url} on run ${runNumber} after ${
       target.retries + 1
