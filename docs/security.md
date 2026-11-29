@@ -35,9 +35,9 @@ Pulse is not a sandbox or a scanner. Auditing a page means executing it in Chrom
 ## Review, November 2026
 
 Scope: the `src/` runtime, the config/baseline/report files it reads and writes, and the two
-GitHub Actions workflows, at `main` before 0.2.2. Method: manual review of every file that
-parses external data or writes output, `npm audit` (no findings at review time), and targeted
-tests for each fix.
+GitHub Actions workflows, on `main` after the 0.2.1 release. Method: manual review of every file
+that parses external data or writes output, `npm audit` (no findings at review time), and
+targeted tests for each fix.
 
 | ID            | Severity | Finding                                                                                                                                                                | Fix                                                                                                                                             |
 | ------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
