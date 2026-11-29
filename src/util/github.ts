@@ -24,7 +24,10 @@ export function formatGithubOutput(
   value: string,
   delimiter = `ghadelimiter_${randomUUID()}`,
 ): string {
-  const clean = value.replace(CONTROL_CHARACTERS, '');
+  // A trailing line break is never part of a value Pulse writes (report paths,
+  // counts); GitHub would keep it in the output and later steps would use a
+  // path with a stray newline.
+  const clean = value.replace(CONTROL_CHARACTERS, '').replace(/(?:\r?\n)+$/, '');
   if (!/[\r\n]/.test(clean)) return `${name}=${clean}`;
 
   // A delimiter that appears in the value would end the block early. The

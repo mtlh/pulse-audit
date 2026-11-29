@@ -26,6 +26,15 @@ describe('formatGithubOutput', () => {
     expect(output).toBe('report-path<<delimiter\n.pulse\r\nreport.html\ndelimiter');
   });
 
+  it('drops trailing line breaks so a path stays usable downstream', () => {
+    expect(formatGithubOutput('report-path', '.pulse/report.html\n', 'delimiter')).toBe(
+      'report-path=.pulse/report.html',
+    );
+    expect(formatGithubOutput('report-path', '.pulse/report.html\r\n\r\n', 'delimiter')).toBe(
+      'report-path=.pulse/report.html',
+    );
+  });
+
   it('never closes the block with a delimiter that appears in the value', () => {
     const output = formatGithubOutput('report-path', 'line\ndelimiter\nmore', 'delimiter');
 
