@@ -181,11 +181,11 @@ describe('runApiAudit', () => {
     await expect(
       runApiAudit(
         target(`${site.url}/private`, {
-          auth: { type: 'bearer', token: '${DEFINITELY_NOT_SET_IN_THIS_TEST}' },
+          auth: { type: 'bearer', token: '${PULSE_DEFINITELY_NOT_SET_IN_THIS_TEST}' },
         }),
         {},
       ),
-    ).rejects.toThrow(/DEFINITELY_NOT_SET_IN_THIS_TEST/);
+    ).rejects.toThrow(/PULSE_DEFINITELY_NOT_SET_IN_THIS_TEST/);
   });
 });
 

@@ -100,8 +100,11 @@ the environment at run time and applied to every request in the Lighthouse run:
 ```
 
 A missing or empty environment variable fails before Chrome launches, and the secret is never
-written to the report or baseline. Because Lighthouse applies the header to every request in
-the run, use a token scoped to the staging environment rather than production.
+written to the report or baseline. Only `PULSE_*` names are expanded by default; to use an
+existing name such as `API_TOKEN`, list it in `PULSE_ENV_ALLOW` (`API_TOKEN,OTHER_SECRET`) from
+the workflow. That keeps a repository-controlled config from reading unrelated CI secrets.
+Because Lighthouse applies the header to every request in the run, use a token scoped to the
+staging environment rather than production.
 
 ## API endpoints and budgets
 

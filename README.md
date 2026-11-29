@@ -162,8 +162,10 @@ are percentages (`10` or `"10%"`); CLS and counts are numbers.
   `apiBudgets` supplies defaults that each endpoint deep-merges over.
 - `auth` is `{ "type": "bearer", "token": "..." }` or
   `{ "type": "basic", "username": "...", "password": "..." }`. Values support `${ENV_VAR}`
-  expansion, so secrets stay in CI. Authentication is resolved at run time and is never
-  written to the report or baseline.
+  expansion, so secrets stay in CI. Only names starting with `PULSE_` are expanded; another
+  name has to be listed in `PULSE_ENV_ALLOW` (comma-separated), which the workflow sets. A
+  repository-controlled config therefore cannot read unrelated CI secrets. Authentication is
+  resolved at run time and is never written to the report or baseline.
 - Authenticated page audits send the header to every request in the Lighthouse run, including
   third-party requests. Use a token scoped to the staging/test environment.
 - API runs are not warmed up: `runs` requests are executed, so POST/PUT/PATCH/DELETE targets
