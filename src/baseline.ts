@@ -112,7 +112,12 @@ function normalizeViolations(value: unknown, context: BaselineContext): A11yViol
   return violations as A11yViolation[];
 }
 
-function normalizeAuditResult(value: unknown, context: BaselineContext): AuditResult {
+function normalizeAuditResult(
+  value: unknown,
+  context: BaselineContext,
+  /** v1 files predate `runs`; a missing value is kept as 0 so the entry is ignored, not rejected. */
+  legacy = false,
+): AuditResult {
   if (!isRecord(value)) return invalid(context, 'entry must be an object');
 
   const preset = value.preset;
@@ -120,11 +125,17 @@ function normalizeAuditResult(value: unknown, context: BaselineContext): AuditRe
     return invalid(context, 'preset must be "mobile" or "desktop"');
   }
 
-  const runs = finiteNumber(value.runs, context, 'runs');
-  if (!Number.isInteger(runs) || runs < 1) return invalid(context, 'runs must be a positive integer');
+  const runs = value.runs === undefined && legacy ? 0 : finiteNumber(value.runs, context, 'runs');
+  if (!Number.isInteger(runs) || runs < 0 || (runs === 0 && !legacy)) {
+    return invalid(context, 'runs must be a positive integer');
+  }
 
   requiredText(value.url, context, 'url');
   if (value.capturedAt !== undefined) requiredText(value.capturedAt, context, 'capturedAt');
+  if (value.lighthouseVersion !== undefined) {
+    requiredText(value.lighthouseVersion, context, 'lighthouseVersion');
+  }
+  if (value.chromeVersion !== undefined) requiredText(value.chromeVersion, context, 'chromeVersion');
   assertMetrics(value.metrics, context);
 
   // Keep every other field (samples, request detail, ...) so updating one URL
@@ -132,8 +143,10 @@ function normalizeAuditResult(value: unknown, context: BaselineContext): AuditRe
   const result = value as unknown as AuditResult;
   if (value.metrics === undefined) result.metrics = {} as AuditMetrics;
   if (value.capturedAt === undefined) result.capturedAt = '';
+  result.runs = runs;
   result.violations = normalizeViolations(value.violations, context);
   if (value.heaviest === undefined) result.heaviest = [];
+  else if (!Array.isArray(value.heaviest)) return invalid(context, 'heaviest must be an array');
 
   return result;
 }
@@ -199,10 +212,11 @@ function migrateV1(results: Record<string, unknown>, path: string): BaselineFile
       throw new Error(`Unsupported baseline result for ${key}`);
     }
 
-    // v1 allowed a missing preset; the old migration treated that as mobile.
+    // v1 allowed a missing preset or url; the old migration defaulted those,
+    // so the fallbacks are kept and the entry is read with v1 leniency.
     const preset: Preset = value.preset === 'desktop' ? 'desktop' : 'mobile';
     const url = typeof value.url === 'string' ? value.url : key;
-    const entry = normalizeAuditResult({ ...value, preset }, { path, key });
+    const entry = normalizeAuditResult({ ...value, preset, url }, { path, key }, true);
     migrated[baselineKey(preset, url)] = entry;
   }
 

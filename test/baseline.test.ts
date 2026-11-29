@@ -284,4 +284,40 @@ describe('baseline validation', () => {
       expect(read.results[key].metrics.lcp).toBe(1600);
     });
   });
+
+  it('rejects a lighthouseVersion that is not a string', async () => {
+    const entry = { ...result(), lighthouseVersion: 42 };
+
+    await withTempFile('baseline.json', file(entry), async (path) => {
+      await expect(readBaseline(path)).rejects.toThrow(/lighthouseVersion must be a string/);
+    });
+  });
+
+  it('rejects heaviest when it is not an array', async () => {
+    const entry = { ...result(), heaviest: 'nope' };
+
+    await withTempFile('baseline.json', file(entry), async (path) => {
+      await expect(readBaseline(path)).rejects.toThrow(/heaviest must be an array/);
+    });
+  });
+
+  it('keeps the v1 url and runs fallbacks for entries that predate them', async () => {
+    const legacy = { preset: 'mobile', metrics: { lcp: 1500 } };
+    const legacyKey = baselineKey('mobile', 'https://example.com/legacy');
+
+    await withTempFile(
+      'baseline.json',
+      { version: 1, results: { 'https://example.com/legacy': legacy } },
+      async (path) => {
+        const read = await readBaseline(path);
+        const entry = read.results[legacyKey];
+
+        expect(entry.url).toBe('https://example.com/legacy');
+        expect(entry.runs).toBe(0);
+        // A missing run count is never comparable, so the entry is ignored
+        // rather than treated as a match for a 3-run audit.
+        expect(comparableBaseline(entry, result({ runs: 3 }))).toBeNull();
+      },
+    );
+  });
 });
