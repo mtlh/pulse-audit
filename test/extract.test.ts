@@ -155,6 +155,34 @@ describe('extractResult', () => {
     expect(result.chromeVersion).toContain('Chrome/126');
   });
 
+  it('reads the LCP element from the Lighthouse 13 breakdown insight', () => {
+    const raw = lhr();
+    delete raw.audits['largest-contentful-paint-element'];
+    raw.audits['lcp-breakdown-insight'] = {
+      details: {
+        type: 'list',
+        items: [
+          { type: 'table', items: [] },
+          {
+            type: 'node',
+            node: {
+              selector: 'main h1',
+              snippet: '<h1>Hello</h1>',
+            },
+          },
+        ],
+      },
+    };
+
+    const result = extractResult(raw, 'https://example.com/', 'mobile', 3);
+
+    expect(result.lcpElement).toEqual({
+      selector: 'main h1',
+      url: undefined,
+      snippet: '<h1>Hello</h1>',
+    });
+  });
+
   it('keeps the heaviest request lists, with third parties sorted separately', () => {
     const result = extractResult(lhr(), 'https://example.com/', 'mobile', 3);
 

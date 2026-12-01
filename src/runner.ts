@@ -72,7 +72,8 @@ export const REQUIRED_PERFORMANCE_AUDITS: ReadonlySet<string> = new Set([
   'total-blocking-time',
   'server-response-time',
   'network-requests',
-  'largest-contentful-paint-element',
+  // Lighthouse 13 replaced the dedicated LCP element audit with an insight.
+  'lcp-breakdown-insight',
 ]);
 
 interface LighthouseConfigLike {

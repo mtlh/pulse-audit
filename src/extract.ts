@@ -64,11 +64,19 @@ function sumBytes(requests: RequestSummary[], resourceType?: string): number {
 }
 
 function extractLcpElement(lhr: Lhr): LcpElement | undefined {
-  // Shape in Lighthouse 12: details.items[0].items[0].node
-  const details = lhr.audits?.['largest-contentful-paint-element']?.details;
-  const nested = details?.items?.[0]?.items?.[0]?.node;
-  const flat = details?.items?.[0]?.node;
-  const node = nested ?? flat;
+  // Lighthouse 12: details.items[0].items[0].node in a dedicated audit.
+  const legacy = lhr.audits?.['largest-contentful-paint-element']?.details;
+  const legacyNode = legacy?.items?.[0]?.items?.[0]?.node ?? legacy?.items?.[0]?.node;
+
+  // Lighthouse 13: the LCP breakdown insight lists a subparts table followed by
+  // a node item.
+  const breakdown = lhr.audits?.['lcp-breakdown-insight']?.details;
+  const breakdownItems = Array.isArray(breakdown?.items) ? breakdown.items : [];
+  const insightNode = breakdownItems
+    .map((item: any) => item?.node)
+    .find((candidate: any) => candidate && typeof candidate === 'object');
+
+  const node = legacyNode ?? insightNode;
   if (!node) return undefined;
 
   const selector = node.selector ?? node.nodeLabel ?? '';
